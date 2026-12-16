@@ -123,12 +123,12 @@ async function vao(u,p){const q=THU?{c:u,proof:'thu'}:await bangChung(u,p);const
 const nho=()=>{try{return JSON.parse(ls.g('hhPw')||sessionStorage.getItem('hhPw')||'null');}catch(e){return null;}};
 let dangVao=null;
 function vaoLai(){return dangVao||(dangVao=(async()=>{const o=nho();try{if(!o||!o.p||(S&&S.c!==o.c))throw Loi('token');await vao(o.c,o.p);}catch(e){if(['token','proof','ten','vai_tro'].includes(e.ma)){S=null;ls.d('hhAnh');manVao(e.message);}throw e;}finally{dangVao=null;}})());}
-function manVao(m){$('vao').hidden=false;['nav','chup','theo','bRa'].forEach(i=>$(i).hidden=true);$('hTen').innerHTML='Ảnh giao hàng<small>NPP Hải Hà</small>';$('eVao').hidden=!m;$('eVao').textContent=m||'';const o=nho();if(o)$('iU').value=o.c;}
+function manVao(m){$('vao').hidden=false;['nav','chup','theo','bRa'].forEach(i=>$(i).hidden=true);$('hTen').innerHTML='Ảnh giao hàng<small>Đội Tổng hợp · NPP Hải Hà</small>';$('eVao').hidden=!m;$('eVao').textContent=m||'';const o=nho();if(o)$('iU').value=o.c;}
 $('fVao').onsubmit=async e=>{e.preventDefault();$('bVao').disabled=true;$('bVao').textContent='Đang kiểm tra…';$('eVao').hidden=true;try{await napXe();await vao($('iU').value,$('iP').value);$('iP').value='';mo();}catch(x){$('eVao').hidden=false;$('eVao').textContent=x.message;}$('bVao').disabled=false;$('bVao').textContent='Đăng nhập';};
 let ra=0;$('bRa').onclick=()=>{if((nhap.length||cho.some(a=>a.ma===S.c))&&Date.now()-ra>6000){ra=Date.now();tbao='Còn ảnh chưa gửi trên máy này. Bấm Đăng xuất lần nữa nếu vẫn muốn thoát; ảnh sẽ gửi khi bạn đăng nhập lại.';xem('chup');veHang();scrollTo(0,0);return;}ls.d('hhPw');ls.d('hhAnh');location.reload();};
 
 /* ---------- màn hình chụp ---------- */
-function mo(){$('vao').hidden=true;$('bRa').hidden=false;$('hTen').innerHTML=esc(S.n)+'<small>Ảnh giao hàng · NPP Hải Hà</small>';$('nav').hidden=false;document.querySelector('nav [data-v=theo]').textContent=S.xem?'Theo dõi':'Ảnh đội xe';DS=null;chon='';$('kq').innerHTML='';
+function mo(){$('vao').hidden=true;$('bRa').hidden=false;$('hTen').innerHTML=esc(S.n)+'<small>Ảnh giao hàng · Đội Tổng hợp</small>';$('nav').hidden=false;document.querySelector('nav [data-v=theo]').textContent=S.xem?'Theo dõi':'Ảnh đội xe';DS=null;chon='';$('kq').innerHTML='';
   if(!S.xr)S.xr=S.xe;S.xe=XE[S.xr]!=null?S.xr:'';let x=S.xe;try{const o=JSON.parse(ls.g('hhAnhXe')||'null');if(o&&o.c===S.c&&o.d===ngayVN()&&XE[o.x]!=null)x=o.x;}catch(e){}
   veXe(x);xem(S.xem&&!S.xe?'theo':'chup');napKho();}
 function veXe(x){
