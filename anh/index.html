@@ -79,8 +79,9 @@ const ngayVN=(ms=Date.now())=>new Date(ms+7*36e5).toISOString().slice(0,10), DM=
 const ls={g(k){try{return localStorage.getItem(k);}catch(e){return null;}},s(k,v){try{localStorage.setItem(k,v);}catch(e){}},d(k){try{localStorage.removeItem(k);sessionStorage.removeItem(k);}catch(e){}}};
 const datXe=o=>{XE=Object.fromEntries(Object.entries(o).sort((a,b)=>a[0].localeCompare(b[0])));};
 try{const o=JSON.parse(localStorage.getItem('hhAnhDs')||'null');if(o&&Object.keys(o).length)datXe(o);}catch(e){}
+let vfP=null;const taiVf=()=>{if(!vfP||Date.now()-vfP.l>3e5){const p=fetch('../d/vf.json',{cache:'no-cache'}).then(r=>r.json());vfP={l:Date.now(),p};p.catch(()=>vfP=null);}return vfP.p;};
 /* Xe thuộc đội Tổng hợp khi quá nửa người đi xe (từ 2 người) thuộc nhóm "Giao hàng Tổng hợp". Chưa đủ rõ thì theo danh sách gốc. */
-async function napXe(){if(THU)return;let v;try{v=await(await fetch('../d/vf.json',{cache:'no-cache'})).json();}catch(e){return;}
+async function napXe(){if(THU)return;let v;try{v=await taiVf();}catch(e){return;}
   try{const n=v.n.hhdh,ng=new Set((v.nghi||{}).hhdh||[]),r={};(v.r.hhdh||[]).forEach(a=>r[a[0]]=a[2]);((v.rfix||{}).hhdh||[]).forEach(a=>r[a[1]]=a[2]);
     const doi={};for(const m in r)if(r[m]&&!ng.has(m))(doi[r[m]]=doi[r[m]]||[]).push(((n[m]||[])[1]||''));
     const o={};new Set([...Object.keys(v.bks||{}),...Object.keys(doi)]).forEach(x=>{if(!/^G[HN]\d\d$/.test(x))return;const L=doi[x]||[],th=L.filter(g=>g==='Giao hàng Tổng hợp').length;
@@ -98,6 +99,7 @@ const kho=(()=>{let db=null;const mem=new Map();
 const LOI={token:'Phiên đăng nhập đã hết, vui lòng đăng nhập lại.',proof:'Sai mật khẩu. Vui lòng thử lại.',vai_tro:'Tài khoản này không thuộc bộ phận giao hàng, kho, kế toán hay quản trị nên không dùng được app chụp ảnh.',web_chinh:'Máy chủ web Hải Hà chưa trả lời. Thử lại sau ít phút.',quyen:'Bạn chỉ xem được ảnh của đội xe mình.',ngay:'Khoảng ngày chưa đúng (tối đa 31 ngày).',het_han:'Ảnh đã quá 31 ngày nên đã xóa.',khong:'Không tìm thấy ảnh.',anh:'Ảnh bị lỗi, hãy chụp lại.',bad:'Thông tin chưa đúng.',loi:'Máy chủ báo lỗi, vui lòng thử lại.'};
 const Loi=(ma,ch)=>Object.assign(new Error(ch||LOI[ma]||LOI.loi),{ma});
 async function goi(b,lai){
+  if(!THU&&b.act!=='vao'&&S&&!S.t)await vaoLai();
   let j;if(THU)j=await THU(b);else{if(!API.startsWith('https://'))throw Loi('chua','App chưa được nối với máy chủ lưu ảnh.');
     try{const c=new AbortController(),t=setTimeout(()=>c.abort(),90000);const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b.act==='vao'?b:{t:S&&S.t,...b}),signal:c.signal});j=await r.json();clearTimeout(t);}catch(e){throw Loi('mang','Không có mạng hoặc máy chủ chưa trả lời.');}}
   if(j&&j.ok)return j;
@@ -106,31 +108,52 @@ async function goi(b,lai){
 
 /* ---------- đăng nhập: chung tài khoản, chung phần "ghi nhớ" với web chính ---------- */
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)), toB=u=>{let s='';u.forEach(x=>s+=String.fromCharCode(x));return btoa(s);};
+/* Danh sách tài khoản tải sẵn song song ngay khi hiện màn hình đăng nhập */
+let tkP=null;
+function taiTK(moi){if(!tkP||moi||Date.now()-tkP.l>3e5){const p=(async()=>{
+    const[h,k,j]=await Promise.all([fetch('../index.html',{cache:'no-cache'}).then(r=>r.text()).catch(()=>{throw Loi('mang','Chưa tải được danh sách tài khoản. Kiểm tra mạng rồi thử lại.');}),
+      fetch('../keys.json',{cache:'no-store'}).then(r=>r.json()).catch(()=>null),
+      fetch(WEB+'?npp=hhdh',{cache:'no-store'}).then(r=>r.json()).catch(()=>{throw Loi('mang','Máy chủ web Hải Hà chưa trả lời. Thử lại sau ít phút.');})]);
+    const U=JSON.parse(new DOMParser().parseFromString(h,'text/html').getElementById('blobs').textContent).users;
+    const go=w=>{for(const m in w||{})if(U[m]&&w[m].s&&w[m].w)Object.assign(U[m],{s:w[m].s,w:w[m].w});};go(k&&k.w);
+    for(const m in j.u||{}){const o=j.u[m],v={n:o.n||(U[m]||{}).n,r:o.r,bp2:String(o.bp||'')};U[m]?Object.assign(U[m],v,{pq:1}):U[m]={...v,web:1};}go(j.w);return U;})();
+    tkP={l:Date.now(),p};p.catch(()=>tkP=null);}return tkP.p;}
 async function bangChung(u,p){
-  let U;try{const h=await(await fetch('../index.html',{cache:'no-cache'})).text();U=JSON.parse(new DOMParser().parseFromString(h,'text/html').getElementById('blobs').textContent).users;}catch(e){throw Loi('mang','Chưa tải được danh sách tài khoản. Kiểm tra mạng rồi thử lại.');}
-  const go=w=>{for(const m in w||{})if(U[m]&&w[m].s&&w[m].w)Object.assign(U[m],{s:w[m].s,w:w[m].w});};
-  try{go((await(await fetch('../keys.json',{cache:'no-store'})).json()).w);}catch(e){}
-  let j;try{j=await(await fetch(WEB+'?npp=hhdh',{cache:'no-store'})).json();}catch(e){throw Loi('mang','Máy chủ web Hải Hà chưa trả lời. Thử lại sau ít phút.');}
-  for(const m in j.u||{})U[m]?U[m].pq=1:U[m]={web:1};go(j.w);
-  const c=Object.keys(U).find(k=>k.toLowerCase()===u.trim().toLowerCase());if(!c||!U[c].s)throw Loi('ten','Không có tên đăng nhập này.');
-  const o=U[c],km=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']);
-  const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(o.s),iterations:210000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']),w=b64(o.w);
-  let raw;try{raw=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:w.slice(0,12)},k,w.slice(12)));}catch(e){throw Loi('proof');}
-  if(o.qk&&!o.web&&!o.pq&&raw.length>32)raw=raw.slice(0,32);
-  return{c,proof:toB(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)))};}
-async function vao(u,p){const q=THU?{c:u,proof:'thu'}:await bangChung(u,p);const j=await goi({act:'vao',...q});S={t:j.t,c:j.c,n:j.n,xe:XE[j.xe]!=null?j.xe:'',xr:j.xe,xem:!!j.xem,e:j.e};
-  ls.s('hhAnh',JSON.stringify(S));ls.s('hhPw',JSON.stringify({c:j.c,p}));}
-const nho=()=>{try{return JSON.parse(ls.g('hhPw')||sessionStorage.getItem('hhPw')||'null');}catch(e){return null;}};
+  for(let lan=0;;lan++){const l0=tkP&&tkP.l,U=await taiTK(),moi=!l0||Date.now()-l0<15000;
+    const c=Object.keys(U).find(k=>k.toLowerCase()===u.trim().toLowerCase());let raw=null,o=U[c];
+    if(c&&o.s){const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']);
+      const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(o.s),iterations:210000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']),w=b64(o.w);
+      try{raw=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:w.slice(0,12)},k,w.slice(12)));}catch(e){}}
+    if(!raw){if(!moi&&!lan){await taiTK(true);continue;}throw c&&o.s?Loi('proof'):Loi('ten','Không có tên đăng nhập này.');}   // vừa đổi mật khẩu / mới tạo → tải lại danh sách một lần
+    if(o.qk&&!o.web&&!o.pq&&raw.length>32)raw=raw.slice(0,32);
+    return{c,o,proof:toB(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)))};}}
+let Q=null;
+/* Mật khẩu đúng (tự kiểm tra trên máy) thì vào app ngay; máy chủ ảnh xác nhận quyền ở nền. Mọi quyền xem ảnh vẫn do máy chủ quyết định. */
+async function vao(u,p){
+  if(THU){const j=await goi({act:'vao',c:u});S={...j,xr:j.xe};return;}
+  const q=await bangChung(u,p);Q={c:q.c,proof:q.proof};let v=null;try{v=await Promise.race([taiVf(),new Promise((r,x)=>setTimeout(x,4000))]);}catch(e){}
+  const a=v&&v.n.hhdh[q.c],bp=(q.o.bp2!=null?q.o.bp2:a?a[1]:'').split('·')[0],xem=q.o.r==='admin'||/kế toán/i.test(bp);
+  const xe=v?([...(v.r.hhdh||[]),...((v.rfix||{}).hhdh||[]).map(f=>[f[1],'',f[2]])].filter(r=>r[0]===q.c).pop()||[])[2]||'':'';
+  S={t:'',c:q.c,n:(q.o.bp2!=null?q.o.n:a&&a[0])||q.o.n||q.c,xr:xe,xe:XE[xe]!=null?xe:'',xem,e:0};
+  const ro=xem||/giao hàng|tài xế|thủ kho|phụ kho/i.test(bp);
+  if(ro){ls.s('hhPw',JSON.stringify({c:q.c,p}));ls.s('hhAnh',JSON.stringify(S));xin().catch(()=>{});}
+  else{try{await xin();}catch(e){S=null;throw e;}ls.s('hhPw',JSON.stringify({c:q.c,p}));}}
 let dangVao=null;
-function vaoLai(){return dangVao||(dangVao=(async()=>{const o=nho();try{if(!o||!o.p||(S&&S.c!==o.c))throw Loi('token');await vao(o.c,o.p);}catch(e){if(['token','proof','ten','vai_tro'].includes(e.ma)){S=null;ls.d('hhAnh');manVao(e.message);}throw e;}finally{dangVao=null;}})());}
-function manVao(m){$('vao').hidden=false;['nav','chup','theo','bRa'].forEach(i=>$(i).hidden=true);$('hTen').innerHTML='Ảnh giao hàng<small>Đội Tổng hợp · NPP Hải Hà</small>';$('eVao').hidden=!m;$('eVao').textContent=m||'';const o=nho();if(o)$('iU').value=o.c;}
-$('fVao').onsubmit=async e=>{e.preventDefault();$('bVao').disabled=true;$('bVao').textContent='Đang kiểm tra…';$('eVao').hidden=true;try{await napXe();await vao($('iU').value,$('iP').value);$('iP').value='';mo();}catch(x){$('eVao').hidden=false;$('eVao').textContent=x.message;}$('bVao').disabled=false;$('bVao').textContent='Đăng nhập';};
+function xin(){return dangVao||(dangVao=(async()=>{try{const j=await goi({act:'vao',...Q}),doi=S.xem!==!!j.xem||S.xr!==j.xe;
+    Object.assign(S,{t:j.t,n:j.n,xr:j.xe,xe:XE[j.xe]!=null?j.xe:'',xem:!!j.xem,e:j.e});ls.s('hhAnh',JSON.stringify(S));if(doi&&!$('nav').hidden&&$('vao').hidden)mo(true);}
+  catch(e){if(!$('nav').hidden&&['proof','vai_tro'].includes(e.ma)){S=null;ls.d('hhAnh');manVao(e.message);}throw e;}finally{dangVao=null;}})());}
+const nho=()=>{try{return JSON.parse(ls.g('hhPw')||sessionStorage.getItem('hhPw')||'null');}catch(e){return null;}};
+async function vaoLai(){if(dangVao)return dangVao;if(Q&&S&&Q.c===S.c)return xin();const o=nho();
+  try{if(!o||!o.p||(S&&S.c!==o.c))throw Loi('token');const q=await bangChung(o.c,o.p);Q={c:q.c,proof:q.proof};}catch(e){if(['token','proof','ten'].includes(e.ma)){S=null;ls.d('hhAnh');manVao(e.message);}throw e;}
+  return xin();}
+function manVao(m){if(!THU){taiTK().catch(()=>{});napXe();}$('vao').hidden=false;['nav','chup','theo','bRa'].forEach(i=>$(i).hidden=true);$('hTen').innerHTML='Ảnh giao hàng<small>Đội Tổng hợp · NPP Hải Hà</small>';$('eVao').hidden=!m;$('eVao').textContent=m||'';const o=nho();if(o)$('iU').value=o.c;}
+$('fVao').onsubmit=async e=>{e.preventDefault();$('bVao').disabled=true;$('bVao').textContent='Đang kiểm tra…';$('eVao').hidden=true;try{await vao($('iU').value,$('iP').value);$('iP').value='';mo();}catch(x){$('eVao').hidden=false;$('eVao').textContent=x.message;}$('bVao').disabled=false;$('bVao').textContent='Đăng nhập';};
 let ra=0;$('bRa').onclick=()=>{if((nhap.length||cho.some(a=>a.ma===S.c))&&Date.now()-ra>6000){ra=Date.now();tbao='Còn ảnh chưa gửi trên máy này. Bấm Đăng xuất lần nữa nếu vẫn muốn thoát; ảnh sẽ gửi khi bạn đăng nhập lại.';xem('chup');veHang();scrollTo(0,0);return;}ls.d('hhPw');ls.d('hhAnh');location.reload();};
 
 /* ---------- màn hình chụp ---------- */
-function mo(){$('vao').hidden=true;$('bRa').hidden=false;$('hTen').innerHTML=esc(S.n)+'<small>Ảnh giao hàng · Đội Tổng hợp</small>';$('nav').hidden=false;document.querySelector('nav [data-v=theo]').textContent=S.xem?'Theo dõi':'Ảnh đội xe';DS=null;chon='';$('kq').innerHTML='';
+function mo(giu){$('vao').hidden=true;$('bRa').hidden=false;$('hTen').innerHTML=esc(S.n)+'<small>Ảnh giao hàng · Đội Tổng hợp</small>';$('nav').hidden=false;document.querySelector('nav [data-v=theo]').textContent=S.xem?'Theo dõi':'Ảnh đội xe';DS=null;chon='';$('kq').innerHTML='';
   if(!S.xr)S.xr=S.xe;S.xe=XE[S.xr]!=null?S.xr:'';let x=S.xe;try{const o=JSON.parse(ls.g('hhAnhXe')||'null');if(o&&o.c===S.c&&o.d===ngayVN()&&XE[o.x]!=null)x=o.x;}catch(e){}
-  veXe(x);xem(S.xem&&!S.xe?'theo':'chup');napKho();}
+  veXe(x);if(giu){if(!$('theo').hidden)S.xem||S.xe?taiDs():0;return;}xem(S.xem&&!S.xe?'theo':'chup');napKho();}
 function veXe(x){
   $('sXe').innerHTML='<option value="">Chọn xe…</option>'+[...(S.xe?[S.xe]:[]),...Object.keys(XE).filter(k=>k!==S.xe)].map(k=>'<option value="'+k+'">'+esc(tenXe(k))+(k===S.xe?' (xe của bạn)':'')+'</option>').join('');
   $('sXe').value=XE[x]!=null?x:'';doiXe();}
