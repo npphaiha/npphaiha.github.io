@@ -54,6 +54,7 @@ select,input[type=text],input[type=password],input[type=date]{width:100%;min-hei
 <main id="chup" hidden>
   <div id="hang" aria-live="polite" hidden></div>
   <div class="c"><label class="l" for="sXe">Chụp cho xe</label><select id="sXe"></select><p id="nXe"></p></div>
+  <div class="tb w" id="luuY">Mỗi cửa hàng phải chụp đủ 3 loại ảnh: hóa đơn, hàng hóa, cửa hàng. Thiếu 1 loại là không lưu được.</div>
   <div id="cards" style="display:grid;gap:14px"></div>
   <div><p id="nLuu" style="margin:0 2px 10px"></p><button class="big" id="bLuu" type="button" disabled>Lưu giao hàng</button></div>
   <div class="c" id="homnay" hidden></div>
@@ -173,12 +174,12 @@ document.querySelectorAll('#cards input').forEach(i=>i.onchange=async()=>{const 
       const a={id:ma(),tt:'nhap',ma:S.c,ten:S.n,loai:k,nguon:i.dataset.n,goc:i.dataset.n==='chon'&&f.lastModified?ngayVN(f.lastModified):'',hash,luc:Date.now(),blob:b};nhap.push(a);if(!await kho.luu(a))loiNho='Máy không giữ được ảnh khi tắt trang (bộ nhớ đầy hoặc chế độ ẩn danh). Đừng đóng trang trước khi gửi xong.';veNhap();}catch(e){hong++;}}
   lap--;tbao=[cu&&'App chỉ nhận ảnh chụp trực tiếp, không nhận ảnh có sẵn trong máy.',hong&&hong+' ảnh không đọc được, hãy chụp lại.',trung&&trung+' ảnh đã có rồi nên bỏ qua.'].filter(Boolean).join(' ');veHang();veNhap();});
 const urls=new Map(), urlOf=a=>{if(!urls.has(a.id))urls.set(a.id,URL.createObjectURL(a.blob));return urls.get(a.id);}, boUrl=id=>{if(urls.has(id)){URL.revokeObjectURL(urls.get(id));urls.delete(id);}};
-function veNhap(){for(const k in LOAI){const L=nhap.filter(a=>a.loai===k),t=$('tt_'+k);t.textContent=L.length?L.length+' ảnh':k==='hd'?'Bắt buộc':'Chưa chụp';t.className=L.length?'ok':'';$('nc_'+k).textContent=L.length?'Chụp thêm':'Chụp ảnh';
+function veNhap(){for(const k in LOAI){const L=nhap.filter(a=>a.loai===k),t=$('tt_'+k);t.textContent=L.length?L.length+' ảnh':'Bắt buộc';t.className=L.length?'ok':'';$('nc_'+k).textContent=L.length?'Chụp thêm':'Chụp ảnh';
     $('th_'+k).innerHTML=L.map((a,i)=>'<div><img src="'+urlOf(a)+'" alt="'+LOAI[k][2]+' '+(i+1)+'"><button class="x" type="button" data-x="'+a.id+'" aria-label="Bỏ ảnh '+LOAI[k][2].toLowerCase()+' '+(i+1)+'"><i>×</i></button></div>').join('');}nutLuu();}
 $('cards').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;const id=b.dataset.x;nhap=nhap.filter(a=>a.id!==id);kho.xoa(id);boUrl(id);veNhap();});
-function nutLuu(){const n=k=>nhap.filter(a=>a.loai===k).length,hd=n('hd'),x=$('sXe').value,th=['hh','ch'].filter(k=>!n(k)).map(k=>LOAI[k][2].toLowerCase());
-  $('bLuu').disabled=!hd||!x||lap>0;$('bLuu').textContent=lap?'Đang xử lý ảnh…':hd?'Lưu giao hàng · '+hd+' hóa đơn':'Lưu giao hàng';
-  $('nLuu').textContent=!x?'Chọn xe trước khi lưu.':!hd?'Mỗi ảnh hóa đơn tính 1 hóa đơn.':th.length?'Còn thiếu ảnh '+th.join(' và ảnh ')+'. Vẫn lưu được, nhưng kế toán sẽ thấy lần giao này thiếu ảnh.':'Đủ 3 loại ảnh.';}
+function nutLuu(){const n=k=>nhap.filter(a=>a.loai===k).length,hd=n('hd'),x=$('sXe').value,th=Object.keys(LOAI).filter(k=>!n(k)).map(k=>LOAI[k][2].toLowerCase());
+  $('bLuu').disabled=th.length>0||!x||lap>0;$('bLuu').textContent=lap?'Đang xử lý ảnh…':th.length?'Lưu giao hàng':'Lưu giao hàng · '+hd+' hóa đơn';
+  $('nLuu').textContent=!x?'Chọn xe trước khi lưu.':th.length?'Chưa lưu được, còn thiếu ảnh: '+th.join(', ')+'.':'Đủ 3 loại ảnh, bấm Lưu giao hàng.';}
 $('bLuu').onclick=async()=>{const gid=ma(),xe=$('sXe').value,L=nhap,hd=L.filter(a=>a.loai==='hd').length;$('bLuu').disabled=true;nhap=[];
   for(const a of L){Object.assign(a,{tt:'cho',gid,xe,ghi:''});cho.push(a);await kho.luu(a);boUrl(a.id);}
   tbao='Đã lưu '+hd+' hóa đơn, '+L.length+' ảnh cho xe '+xe+'.';veNhap();veHang();scrollTo({top:0});gui();};
