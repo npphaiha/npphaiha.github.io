@@ -74,7 +74,7 @@ select,input[type=text],input[type=password],input[type=date]{width:100%;min-hei
 {
 'use strict';
 const API='https://script.google.com/macros/s/AKfycbxudqyeiEQ_E33HFhfgc1C88tCHY_htX0JjwEbMK1a_nPodKeVOb6JvVYuQUVhGE0Cm/exec', WEB='https://script.google.com/macros/s/AKfycbxdYIMEk3zOiiwae6EmoV-6ZStWtP9CcxT-Af6J4ZZ9g3veZpXYlQjl-FSIYls8X7T4/exec';
-const BAN='12162';
+const BAN='12163';
 const THU=window.THU_ANH||null;   // bản chạy thử
 // Xe đội Tổng hợp. Danh sách gốc + tự thêm/bớt theo đội hình xe trên web chính (d/vf.json), xem napXe().
 const GOC='GH02 GH05 GH09 GH10 GH16 GH18 GH19'.split(' ');
@@ -172,7 +172,7 @@ $('sXe').onchange=()=>{ls.s('hhAnhXe',JSON.stringify({c:S.c,d:ngayVN(),x:$('sXe'
 $('cards').innerHTML=Object.entries(LOAI).map(([k,[t,m]])=>'<div class="c"><div class="hd"><h2>'+t+'</h2><span id="tt_'+k+'"></span></div><p>'+m+'</p><div class="two"><label><span id="nc_'+k+'">Chụp ảnh</span><input type="file" accept="image/*" capture="environment" data-k="'+k+'" data-n="chup" aria-label="Chụp '+t.slice(3)+'"></label></div><div class="th" id="th_'+k+'"></div></div>').join('');
 async function nen(f,k){let im,url;try{im=await createImageBitmap(f,{imageOrientation:'from-image'});}catch(e){url=URL.createObjectURL(f);im=new Image();im.src=url;await im.decode();}
   const w=im.width,h=im.height,t=Math.min(1,(k==='hd'?2000:1600)/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*t);c.height=Math.round(h*t);c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();if(url)URL.revokeObjectURL(url);
-  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',k==='hd'?.8:.72));c.width=c.height=0;if(!b)throw 0;return b;}
+  const tran=k==='hd'?6e5:3e5;let b,q=k==='hd'?.8:.72;for(;;){b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));if(!b||b.size<=tran||q<(k==='hd'?.6:.5))break;q-=.08;}c.width=c.height=0;if(!b)throw 0;return b;}
 // Chỉ nhận ảnh vừa chụp: ảnh có giờ trước lúc bấm nút là ảnh cũ trong máy
 let bam=0;$('cards').addEventListener('click',e=>{if(e.target.matches('input[type=file]'))bam=Date.now();});
 document.querySelectorAll('#cards input').forEach(i=>i.onchange=async()=>{const fs=[...i.files],k=i.dataset.k;i.value='';if(!fs.length)return;lap++;loiNho='';nutLuu();let hong=0,trung=0,cu=0;const tu=(bam||Date.now()-3e5)-6e4;
@@ -193,8 +193,9 @@ $('bLuu').onclick=async()=>{const gid=ma(),xe=$('sXe').value,L=nhap,du={hd:0,hh:
 
 /* ---------- hàng chờ gửi ---------- */
 /* Lần giao lưu bằng bản cũ: đủ 3 loại thì gửi, thiếu thì trả về màn hình chụp để chụp bổ sung */
-async function traThieu(L){const g={};L.forEach(a=>(g[a.gid]=g[a.gid]||[]).push(a));let n=0;for(const k in g){const du={hd:0,hh:0,ch:0};g[k].forEach(a=>du[a.loai]++);const ok=du.hd&&du.hh&&du.ch;
-  for(const a of g[k]){if(ok)a.du=du;else{a.tt='nhap';delete a.du;cho=cho.filter(x=>x!==a);nhap.push(a);n++;}await kho.luu(a);}}if(n)tbao='Lần giao trước còn thiếu ảnh nên chưa gửi. Hãy chụp bổ sung rồi lưu lại.';}
+async function traThieu(L){const g={};L.forEach(a=>(g[a.gid]=g[a.gid]||[]).push(a));let n=0;for(const k in g){const du={hd:0,hh:0,ch:0};g[k].forEach(a=>du[a.loai]++);const ok=!du.hd||du.hh&&du.ch;   // bản nào cũng bắt buộc ảnh hóa đơn: không còn ảnh hóa đơn nghĩa là đã gửi một phần, gửi tiếp phần còn lại
+  
+  for(const a of g[k]){if(ok)a.du={hd:du.hd||1,hh:du.hh||1,ch:du.ch||1};else{a.tt='nhap';delete a.du;cho=cho.filter(x=>x!==a);nhap.push(a);n++;}await kho.luu(a);}}if(n)tbao='Lần giao trước còn thiếu ảnh nên chưa gửi. Hãy chụp bổ sung rồi lưu lại.';}
 async function napKho(){const L=(await kho.het()).sort((a,b)=>a.luc-b.luc);nhap=L.filter(a=>a.tt==='nhap'&&a.ma===S.c);cho=L.filter(a=>a.tt!=='nhap');
   await traThieu(cho.filter(a=>a.ma===S.c&&a.tt==='cho'&&!a.du));veNhap();veHang();gui();}
 function veHang(){const h=$('hang'),m=cho.filter(a=>a.ma===S.c&&a.tt==='cho').length,hg=cho.filter(a=>a.tt==='hong').length,kh=cho.filter(a=>a.ma!==S.c&&a.tt==='cho'),P=[];
