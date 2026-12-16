@@ -73,7 +73,7 @@ const THU=window.THU_ANH||null;   // bản chạy thử
 const GOC='GH02 GH05 GH09 GH10 GH16 GH18 GH19'.split(' ');
 let XE={GH02:'47A-818.60',GH05:'47C-124.97',GH09:'47C-419.57',GH10:'47B-037.55',GH16:'47A-804.27',GH18:'47C-364.58',GH19:'47B-038.81'};
 const tenXe=x=>x+(XE[x]?' · '+XE[x]:'');
-const LOAI={hd:['1. Ảnh hóa đơn','Chụp mỗi hóa đơn một ảnh, rõ toàn bộ tờ.','Hóa đơn'],hh:['2. Ảnh hàng hóa','Có thể chụp chung toàn bộ hàng đã giao, hoặc nhiều ảnh.','Hàng hóa'],ch:['3. Ảnh cửa hàng','Chụp mặt tiền hoặc bảng hiệu.','Cửa hàng']};
+const LOAI={hd:['1. Ảnh hóa đơn','Chụp mỗi hóa đơn một ảnh, rõ cả tờ, đọc được mã đơn hàng.','Hóa đơn'],hh:['2. Ảnh hàng hóa','Có thể chụp chung toàn bộ hàng đã giao, hoặc nhiều ảnh.','Hàng hóa'],ch:['3. Ảnh cửa hàng','Chụp mặt tiền hoặc bảng hiệu.','Cửa hàng']};
 const $=i=>document.getElementById(i), esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ngayVN=(ms=Date.now())=>new Date(ms+7*36e5).toISOString().slice(0,10), DM=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'', ma=()=>Date.now().toString(36)+'-'+[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const ls={g(k){try{return localStorage.getItem(k);}catch(e){return null;}},s(k,v){try{localStorage.setItem(k,v);}catch(e){}},d(k){try{localStorage.removeItem(k);sessionStorage.removeItem(k);}catch(e){}}};
@@ -162,17 +162,19 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>xem(b.dataset.v
 function doiXe(){const x=$('sXe').value,n=$('nXe');n.className=x&&S.xe&&x!==S.xe?'tb w':'';n.style.marginTop='10px';
   n.textContent=!x?'App dành cho xe đội Tổng hợp. Hãy chọn xe bạn đang đi.':x===S.xe?'Xe chính của bạn. Được điều động qua xe khác thì chọn xe đó.':S.xe?'Đang chụp cho xe khác. Xe chính của bạn là '+S.xe+'.':'';nutLuu();homNay();}
 $('sXe').onchange=()=>{ls.s('hhAnhXe',JSON.stringify({c:S.c,d:ngayVN(),x:$('sXe').value}));doiXe();};
-$('cards').innerHTML=Object.entries(LOAI).map(([k,[t,m]])=>'<div class="c"><div class="hd"><h2>'+t+'</h2><span id="tt_'+k+'"></span></div><p>'+m+'</p><div class="two"><label>Chụp ảnh<input type="file" accept="image/*" capture="environment" data-k="'+k+'" data-n="chup" aria-label="Chụp '+t.slice(3)+'"></label><label>Chọn ảnh<input type="file" accept="image/*" multiple data-k="'+k+'" data-n="chon" aria-label="Chọn '+t.slice(3)+'"></label></div><div class="th" id="th_'+k+'"></div></div>').join('');
-async function nen(f){let im,url;try{im=await createImageBitmap(f,{imageOrientation:'from-image'});}catch(e){url=URL.createObjectURL(f);im=new Image();im.src=url;await im.decode();}
-  const w=im.width,h=im.height,t=Math.min(1,1600/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*t);c.height=Math.round(h*t);c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();if(url)URL.revokeObjectURL(url);
-  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.72));c.width=c.height=0;if(!b)throw 0;return b;}
-document.querySelectorAll('#cards input').forEach(i=>i.onchange=async()=>{const fs=[...i.files],k=i.dataset.k;i.value='';if(!fs.length)return;lap++;loiNho='';nutLuu();let hong=0,trung=0;
-  for(const f of fs){try{const b=await nen(f),hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');
+$('cards').innerHTML=Object.entries(LOAI).map(([k,[t,m]])=>'<div class="c"><div class="hd"><h2>'+t+'</h2><span id="tt_'+k+'"></span></div><p>'+m+'</p><div class="two"><label><span id="nc_'+k+'">Chụp ảnh</span><input type="file" accept="image/*" capture="environment" data-k="'+k+'" data-n="chup" aria-label="Chụp '+t.slice(3)+'"></label></div><div class="th" id="th_'+k+'"></div></div>').join('');
+async function nen(f,k){let im,url;try{im=await createImageBitmap(f,{imageOrientation:'from-image'});}catch(e){url=URL.createObjectURL(f);im=new Image();im.src=url;await im.decode();}
+  const w=im.width,h=im.height,t=Math.min(1,(k==='hd'?2000:1600)/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*t);c.height=Math.round(h*t);c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();if(url)URL.revokeObjectURL(url);
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',k==='hd'?.8:.72));c.width=c.height=0;if(!b)throw 0;return b;}
+// Chỉ nhận ảnh vừa chụp: ảnh có giờ trước lúc bấm nút là ảnh cũ trong máy
+let bam=0;$('cards').addEventListener('click',e=>{if(e.target.matches('input[type=file]'))bam=Date.now();});
+document.querySelectorAll('#cards input').forEach(i=>i.onchange=async()=>{const fs=[...i.files],k=i.dataset.k;i.value='';if(!fs.length)return;lap++;loiNho='';nutLuu();let hong=0,trung=0,cu=0;const tu=(bam||Date.now()-3e5)-6e4;
+  for(const f of fs){if(f.lastModified&&f.lastModified<tu){cu++;continue;}try{const b=await nen(f,k),hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');
       if([...nhap,...cho].some(a=>a.hash===hash)){trung++;continue;}
       const a={id:ma(),tt:'nhap',ma:S.c,ten:S.n,loai:k,nguon:i.dataset.n,goc:i.dataset.n==='chon'&&f.lastModified?ngayVN(f.lastModified):'',hash,luc:Date.now(),blob:b};nhap.push(a);if(!await kho.luu(a))loiNho='Máy không giữ được ảnh khi tắt trang (bộ nhớ đầy hoặc chế độ ẩn danh). Đừng đóng trang trước khi gửi xong.';veNhap();}catch(e){hong++;}}
-  lap--;tbao=[hong&&hong+' ảnh không đọc được, hãy chụp lại.',trung&&trung+' ảnh đã chọn rồi nên bỏ qua.'].filter(Boolean).join(' ');veHang();veNhap();});
+  lap--;tbao=[cu&&'App chỉ nhận ảnh chụp trực tiếp, không nhận ảnh có sẵn trong máy.',hong&&hong+' ảnh không đọc được, hãy chụp lại.',trung&&trung+' ảnh đã có rồi nên bỏ qua.'].filter(Boolean).join(' ');veHang();veNhap();});
 const urls=new Map(), urlOf=a=>{if(!urls.has(a.id))urls.set(a.id,URL.createObjectURL(a.blob));return urls.get(a.id);}, boUrl=id=>{if(urls.has(id)){URL.revokeObjectURL(urls.get(id));urls.delete(id);}};
-function veNhap(){for(const k in LOAI){const L=nhap.filter(a=>a.loai===k),t=$('tt_'+k);t.textContent=L.length?L.length+' ảnh':k==='hd'?'Bắt buộc':'Chưa chụp';t.className=L.length?'ok':'';
+function veNhap(){for(const k in LOAI){const L=nhap.filter(a=>a.loai===k),t=$('tt_'+k);t.textContent=L.length?L.length+' ảnh':k==='hd'?'Bắt buộc':'Chưa chụp';t.className=L.length?'ok':'';$('nc_'+k).textContent=L.length?'Chụp thêm':'Chụp ảnh';
     $('th_'+k).innerHTML=L.map((a,i)=>'<div><img src="'+urlOf(a)+'" alt="'+LOAI[k][2]+' '+(i+1)+'"><button class="x" type="button" data-x="'+a.id+'" aria-label="Bỏ ảnh '+LOAI[k][2].toLowerCase()+' '+(i+1)+'"><i>×</i></button></div>').join('');}nutLuu();}
 $('cards').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;const id=b.dataset.x;nhap=nhap.filter(a=>a.id!==id);kho.xoa(id);boUrl(id);veNhap();});
 function nutLuu(){const n=k=>nhap.filter(a=>a.loai===k).length,hd=n('hd'),x=$('sXe').value,th=['hh','ch'].filter(k=>!n(k)).map(k=>LOAI[k][2].toLowerCase());
